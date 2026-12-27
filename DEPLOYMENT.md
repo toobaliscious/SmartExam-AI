@@ -75,15 +75,16 @@ Tests for `compareAnswer()` and `calculateScore()` ensure exam grading works cor
 ### E2E Tests (Optional - Playwright)
 
 ```bash
+npm run test:e2e
 ```
 
 ## Building for Production
 
 ```bash
-npm run test:e2e
+npm run build
 ```
 
-The `.next` folder contains optimized production build.
+The `.next` folder contains the optimized production build.
 
 ## Deployment to Vercel
 
