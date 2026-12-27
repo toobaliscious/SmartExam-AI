@@ -1,11 +1,19 @@
 import { prisma } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import { resolveResultSubmissionStudentId } from "@/lib/auth-security";
 
 export async function POST(req: Request) {
   try {
+    const session = await auth();
     const body = await req.json();
     const { studentId, examPaperId, totalMarks, obtainedMarks, teacherId } = body;
 
-    if (!studentId || !examPaperId || totalMarks === undefined || obtainedMarks === undefined || !teacherId) {
+    const actorCheck = resolveResultSubmissionStudentId(session, studentId);
+    if (!actorCheck.ok) {
+      return Response.json({ error: actorCheck.error }, { status: actorCheck.status });
+    }
+
+    if (!examPaperId || totalMarks === undefined || obtainedMarks === undefined || !teacherId) {
       return Response.json(
         { error: "Missing grading information." },
         { status: 400 }
@@ -18,7 +26,7 @@ export async function POST(req: Request) {
     const [result, attempt] = await prisma.$transaction([
       prisma.result.create({
         data: {
-          studentId,
+          studentId: actorCheck.studentId,
           teacherId,
           examPaperId,
           totalMarks,
@@ -28,7 +36,7 @@ export async function POST(req: Request) {
       }),
       prisma.mockTestAttempt.create({
         data: {
-          studentId,
+          studentId: actorCheck.studentId,
           examPaperId,
           score: Number(obtainedMarks)
         }

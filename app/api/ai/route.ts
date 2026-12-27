@@ -1,7 +1,18 @@
 import { generateExam, parseExamResponse } from "@/lib/ai";
+import { auth } from "@/lib/auth";
+import { authorizeTeacherOrAdmin } from "@/lib/auth-security";
 
 export async function POST(req: Request) {
   try {
+    const session = await auth();
+    const access = authorizeTeacherOrAdmin(session);
+    if (!access.ok) {
+      return Response.json(
+        { success: false, error: access.error },
+        { status: access.status }
+      );
+    }
+
     const body = await req.json();
     const {
       title,

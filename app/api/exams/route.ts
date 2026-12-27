@@ -1,7 +1,18 @@
 import { prisma } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import {
+  authorizeAuthenticatedUser,
+  resolveExamOwnerId
+} from "@/lib/auth-security";
 
 export async function GET(req: Request) {
   try {
+    const session = await auth();
+    const access = authorizeAuthenticatedUser(session);
+    if (!access.ok) {
+      return Response.json({ error: access.error }, { status: access.status });
+    }
+
     const url = new URL(req.url);
     const teacherId = url.searchParams.get("teacherId");
 
@@ -24,6 +35,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const session = await auth();
     const body = await req.json();
     const {
       title,
@@ -35,7 +47,12 @@ export async function POST(req: Request) {
       timeLimit
     } = body;
 
-    if (!title || !subject || !difficulty || !teacherId || !Array.isArray(questions)) {
+    const ownerCheck = resolveExamOwnerId(session, teacherId);
+    if (!ownerCheck.ok) {
+      return Response.json({ error: ownerCheck.error }, { status: ownerCheck.status });
+    }
+
+    if (!title || !subject || !difficulty || !Array.isArray(questions)) {
       return Response.json(
         { error: "Missing required exam fields." },
         { status: 400 }
@@ -47,7 +64,7 @@ export async function POST(req: Request) {
         title,
         subject,
         difficulty,
-        teacherId,
+        teacherId: ownerCheck.teacherId,
         description,
         timeLimit: Number(timeLimit) || 0,
         questions: {
