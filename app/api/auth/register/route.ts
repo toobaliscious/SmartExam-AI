@@ -1,23 +1,47 @@
 ﻿import { prisma } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import {
+  authorizeRoleRegistration,
+  MIN_PASSWORD_LENGTH
+} from "@/lib/auth-security";
 import bcrypt from "bcryptjs";
-
-const validRoles = ["ADMIN", "TEACHER", "STUDENT"] as const;
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { name, email, password, role, phone } = body;
-    const normalizedRole = typeof role === "string" ? role.toUpperCase() : "";
+    const cleanName = typeof name === "string" ? name.trim() : "";
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const cleanPassword = typeof password === "string" ? password : "";
 
-    if (!name || !email || !password || !validRoles.includes(normalizedRole as any)) {
+    if (!cleanName || !cleanEmail || !cleanPassword) {
       return Response.json(
-        { success: false, error: "Name, email, password, and valid role are required." },
+        { success: false, error: "Name, email, and password are required." },
         { status: 400 }
       );
     }
 
+    if (cleanPassword.length < MIN_PASSWORD_LENGTH) {
+      return Response.json(
+        {
+          success: false,
+          error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`
+        },
+        { status: 400 }
+      );
+    }
+
+    const session = await auth();
+    const roleCheck = authorizeRoleRegistration(role, session);
+    if (!roleCheck.ok) {
+      return Response.json(
+        { success: false, error: roleCheck.error },
+        { status: roleCheck.status }
+      );
+    }
+
     const existingEmail = await prisma.user.findUnique({
-      where: { email }
+      where: { email: cleanEmail }
     });
 
     if (existingEmail) {
@@ -40,15 +64,15 @@ export async function POST(req: Request) {
       }
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(cleanPassword, 10);
 
     const user = await prisma.user.create({
       data: {
-        name,
-        email,
+        name: cleanName,
+        email: cleanEmail,
         phone: phone ? phone.toString().trim() : null,
         password: hashedPassword,
-        role: normalizedRole as any,
+        role: roleCheck.role,
         isActive: true
       }
     });

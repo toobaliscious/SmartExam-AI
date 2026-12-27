@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { prisma } from "./db";
+import { resolveAuthSecret } from "./auth-security";
 
 export const authOptions: NextAuthConfig = {
   providers: [
@@ -15,7 +16,7 @@ export const authOptions: NextAuthConfig = {
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
-        const email = credentials?.email?.toString().trim();
+        const email = credentials?.email?.toString().trim().toLowerCase();
         const phone = credentials?.phone?.toString().trim();
         const password = credentials?.password?.toString().trim();
 
@@ -63,11 +64,7 @@ export const authOptions: NextAuthConfig = {
         ]
       : [])
   ],
-  secret:
-    process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    process.env.VERCEL_GIT_COMMIT_SHA ||
-    (process.env.NODE_ENV === "production" ? undefined : "development-secret"),
+  secret: resolveAuthSecret(),
   session: {
     strategy: "jwt"
   },
